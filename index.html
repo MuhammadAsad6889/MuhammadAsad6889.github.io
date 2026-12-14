@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spintax Variant Counter & Preview (free, runs in your browser)</title>
+<meta name="description" content="Paste a spintax template like {Hi|Hello} {team|everyone} and see how many unique messages it can make, plus random previews. Free, no signup, nothing leaves your browser.">
+<style>
+ body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.6;color:#1f2937}
+ textarea{width:100%;min-height:130px;font:15px/1.5 ui-monospace,monospace;padding:10px;border:1px solid #cbd5e1;border-radius:8px}
+ button{padding:8px 14px;border:0;border-radius:6px;background:#16a34a;color:#fff;cursor:pointer;margin-right:6px}
+ .out{background:#f1f5f9;border-radius:8px;padding:12px;margin:8px 0;white-space:pre-wrap}
+ .warn{color:#b45309} code{background:#f1f5f9;padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<h1>Spintax variant counter &amp; preview</h1>
+<p>Spintax lets one template produce many slightly different messages: <code>{Hi|Hello|Hey} {team|everyone}!</code> gives 3 × 2 = 6 versions. Nested groups like <code>{a|{b|c}}</code> work too. Paste your template to see how many unique messages it can make and what a few of them look like. Everything runs in your browser; nothing is sent anywhere.</p>
+
+<textarea id="tpl">{Hi|Hello|Hey} {everyone|all|team}! {Our|The} {weekend|Saturday} {sale|offer} {starts|goes live} {tomorrow|at 10 am}. {Reply STOP to opt out.|Reply STOP if you don't want these.}</textarea>
+<p><button id="go">Count &amp; preview</button><button id="more">5 more previews</button></p>
+<div id="count" class="out"></div>
+<div id="prev"></div>
+
+<h2>How to read the number</h2>
+<ul>
+ <li><b>Under 10 variants:</b> many recipients get the exact same text. Add a second or third spun group.</li>
+ <li><b>10–100:</b> fine for small sends (a few dozen chats or groups).</li>
+ <li><b>100+:</b> good variety for larger lists. More variants do not replace sensible pacing (random delays and a daily cap), they only stop every message from being byte-identical.</li>
+</ul>
+<h2>Common mistakes the counter catches</h2>
+<ul>
+ <li>An unclosed <code>{</code> or a stray <code>}</code> (shown as a warning below the count).</li>
+ <li>Empty options like <code>{Hi||Hello}</code>, which silently produce a message with a missing word.</li>
+ <li>Spinning only the greeting: the rest of a 300-character message is still identical. Spin a phrase in the middle as well.</li>
+</ul>
+
+<p style="margin-top:40px;font-size:14px;color:#64748b">I work on WaBulkSender, a cloud WhatsApp group sender that supports this same <code>{a|b}</code> syntax (<a href="https://wabulksender.io">https://wabulksender.io</a>). This page is a free standalone helper and works with any tool that uses curly-brace spintax.</p>
+
+<script>
+// Count unique variants: parse into a tree of sequences and choices.
+function parse(s){let i=0;function seq(){const parts=[];let buf='';while(i<s.length){const c=s[i];if(c==='{'){if(buf){parts.push(buf);buf=''}i++;parts.push(choice())}else if(c==='}'||c==='|'){break}else{buf+=c;i++}}if(buf)parts.push(buf);return{t:'seq',parts}}
+function choice(){const opts=[seq()];while(s[i]==='|'){i++;opts.push(seq())}if(s[i]==='}')i++;else warn.push('Unclosed { found');return{t:'ch',opts}}
+const warn=[];const root=seq();while(i<s.length){if(s[i]==='}')warn.push('Stray } found');i++;const rest=seq();root.parts.push(...rest.parts)}return{root,warn}}
+function count(n){if(typeof n==='string')return 1n;if(n.t==='seq')return n.parts.reduce((a,p)=>a*count(p),1n);return n.opts.reduce((a,o)=>a+count(o),0n)}
+function pick(n){if(typeof n==='string')return n;if(n.t==='seq')return n.parts.map(pick).join('');return pick(n.opts[Math.floor(Math.random()*n.opts.length)])}
+function empties(n){if(typeof n==='string')return 0;if(n.t==='seq')return n.parts.reduce((a,p)=>a+empties(p),0);return n.opts.filter(o=>o.parts.length===0).length+n.opts.reduce((a,o)=>a+empties(o),0)}
+let tree=null;
+function run(){const {root,warn}=parse(document.getElementById('tpl').value);tree=root;const e=empties(root);if(e)warn.push(e+' empty option(s), e.g. {a||b}');
+document.getElementById('count').innerHTML='<b>'+count(root).toLocaleString()+'</b> unique message variants'+(warn.length?'<div class="warn">⚠ '+[...new Set(warn)].join(' · ')+'</div>':'');more(true)}
+function more(reset){const box=document.getElementById('prev');if(reset)box.innerHTML='';for(let k=0;k<5;k++){const d=document.createElement('div');d.className='out';d.textContent=pick(tree);box.appendChild(d)}}
+document.getElementById('go').onclick=run;document.getElementById('more').onclick=()=>more(false);run();
+</script>
+</body>
+</html>
